@@ -208,7 +208,13 @@ def check_automation(output):
     config["history"] = {"M01:task": "SUCCEEDED", "M02:task": "UNKNOWN"}
     second = output / "auto-t02"
     cli("workflow-automation", "route-tasks.py", write_json(output / "inputs/auto-t02.json", config), second)
-    assert (first / "tasks.csv").read_bytes() == (second / "tasks.csv").read_bytes()
+    rerun = read_tasks(second / "tasks.csv")
+    assert [row["status"] for row in tasks] == ["READY"] * 3
+    assert [row["status"] for row in rerun] == ["SKIP_SUCCEEDED", "VERIFY_BEFORE_RETRY", "READY"]
+    assert [{**row, "status": "READY"} for row in rerun] == tasks
+    replay = output / "auto-t02-replay"
+    cli("workflow-automation", "route-tasks.py", output / "inputs/auto-t02.json", replay)
+    assert (second / "tasks.csv").read_bytes() == (replay / "tasks.csv").read_bytes()
     log = read(second / "run_log.md")
     assert "| 1 | PROCESSED | 업무 생성 | SKIP_SUCCEEDED |" in log
     assert "| 2 | PROCESSED | 업무 생성 | VERIFY_BEFORE_RETRY |" in log

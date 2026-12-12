@@ -26,7 +26,7 @@ description: 메일 분류, 업무 추출, 반복 보고, 태스크나 일정 �
 
 ## 결과물
 
-- 기본 `workflow.md`, `tasks.csv`, `run_log.md`를 작성한다. 업무 유형에 따라 요약 또는 초안, 승인용 예상 변경을 포함한다.
+- 기본 `workflow.md`, `tasks.csv`, `run_log.md`를 작성한다. CSV의 `status`는 성공 이력이 있으면 `SKIP_SUCCEEDED`, 결과가 불명확하면 `VERIFY_BEFORE_RETRY`, 신규 미리보기만 `READY`다. `READY`는 외부 실행 승인을 뜻하지 않는다. 업무 유형에 따라 요약 또는 초안, 승인용 예상 변경을 포함한다.
 - 실행 환경에 필요한 도구가 없는 경우 해당 단계의 수동 절차와 확인할 결과를 제공한다.
 
 ## 품질 검증 기준

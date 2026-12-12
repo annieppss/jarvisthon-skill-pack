@@ -103,8 +103,10 @@ def route(config):
         status, reason, task = decide(event, conflicting, seen, config["owners"], excluded_types, run_date)
         action = "—"
         if task:
-            tasks.append(task)
             action = HISTORY_ACTIONS.get(history.get(task[-1]), "PREVIEW_ONLY")
+            # Keep the original CSV schema and the stable task key across retries.
+            csv_status = "READY" if action == "PREVIEW_ONLY" else action
+            tasks.append((*task[:-2], csv_status, task[-1]))
         log_rows.append((row, status, reason, action))
     return run_date, timezone, tasks, log_rows
 

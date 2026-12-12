@@ -12,4 +12,4 @@
 
 비업무 유형은 제외하고, 업무 정보나 담당 유형이 불명확하면 보류한다. 같은 ID의 내용이 다르면 전체를 보류한다. 마감일이 기준일보다 과거이면 `OVERDUE`, 기준일 또는 다음 날이면 `HIGH`, 이후면 `NORMAL`을 사용한다.
 
-로컬 `tasks.csv`에는 업무 행과 멱등성 키, `workflow.md`에는 결정표, `run_log.md`에는 대사 및 실행 계획을 기록한다. 이미 성공한 건은 `SKIP_SUCCEEDED`, 쓰기 결과가 모호한 건은 `VERIFY_BEFORE_RETRY`, 신규 건은 `PREVIEW_ONLY`로 기록한다. 실제 쓰기 결과가 있더라도 여기서는 상태만 읽으며 외부 요청을 보내지 않는다. Python 3.10 이상과 IANA 시간대 데이터가 필요하다.
+로컬 `tasks.csv`에는 업무 행과 멱등성 키, `workflow.md`에는 결정표, `run_log.md`에는 대사 및 실행 계획을 기록한다. CSV의 `status`와 실행 로그에 성공 이력이 있는 건은 `SKIP_SUCCEEDED`, 쓰기 결과가 모호한 건은 `VERIFY_BEFORE_RETRY`로 기록한다. 신규 건만 CSV에 `READY`, 로그에 `PREVIEW_ONLY`로 표시한다. 이력이 바뀌어도 멱등성 키는 유지한다. 실제 쓰기 결과가 있더라도 여기서는 상태만 읽으며 외부 요청을 보내지 않는다. Python 3.10 이상과 IANA 시간대 데이터가 필요하다.
