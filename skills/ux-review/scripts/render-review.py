@@ -94,7 +94,14 @@ def render(report):
                 raise ValueError(f"{issue_id}에 상충하는 결함 정보가 있습니다.")
             grouped["rows"].append((row_id, location))
 
-    verdict = "FAIL" if required_fail else "PARTIAL" if findings or unverified else "PASS"
+    if counts["N/A"] == len(rows):
+        verdict = "N/A"
+    elif required_fail:
+        verdict = "FAIL"
+    elif findings or unverified:
+        verdict = "PARTIAL"
+    else:
+        verdict = "PASS"
     severities = Counter(item["details"][0] for item in findings.values())
     lines = [
         "# UX 검수 결과", "",
@@ -108,6 +115,8 @@ def render(report):
         "| ID | 요구사항 | 범위 | 상태 | 화면·요소 | 근거 |",
         "|---|---|---|---|---|---|",
     ]
+    if verdict == "N/A":
+        lines.insert(6, "- 적용 가능한 요구사항이 없습니다. 항목별 사유는 아래 근거를 확인하세요.")
     lines.extend("| " + " | ".join(map(cell, row)) + " |" for row in matrix)
     lines.extend(["", "## 결함 및 재검수", ""])
     if findings:
