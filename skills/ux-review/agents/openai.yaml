@@ -1,0 +1,4 @@
+interface:
+  display_name: "UX/UI 검수"
+  short_description: "화면 근거로 결함의 영향과 수정·재검수 조건을 작성합니다"
+  default_prompt: "$ux-review를 사용해 첨부 화면을 검수하고 요구사항별 판정과 재검수 조건을 작성해 줘."

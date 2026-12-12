@@ -1,0 +1,4 @@
+interface:
+  display_name: "업무 자동화"
+  short_description: "업무 규칙을 적용해 로컬 업무 목록과 실행 미리보기를 만듭니다"
+  default_prompt: "$workflow-automation으로 첨부 요청을 dry-run 처리하고 업무 CSV와 예외 로그를 만들어 줘."

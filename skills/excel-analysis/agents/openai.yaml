@@ -1,0 +1,4 @@
+interface:
+  display_name: "엑셀 분석"
+  short_description: "원본 행과 집계 규칙을 추적할 수 있는 통합문서를 작성합니다"
+  default_prompt: "$excel-analysis로 첨부 매출 데이터를 검산하고 채널별 요약 XLSX와 MD를 만들어 줘."

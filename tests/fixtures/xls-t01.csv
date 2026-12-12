@@ -1,0 +1,9 @@
+transaction_id,date,channel,type,amount_krw
+T001,2026-12-01,web,sale,100000
+T002,2026-12-01,app,sale,50000
+T003,2026-12-02,web,refund,-20000
+T004,2026-12-02,app,sale,30000
+T004,2026-12-02,app,sale,30000
+T005,2026-12-03,web,sale,
+T006,2026-12-03,web,sale,40000
+T007,2026-12-03,app,refund,-10000

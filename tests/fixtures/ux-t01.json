@@ -1,0 +1,39 @@
+{
+  "scope": {
+    "target": "SETTLEMENT-01 정산 화면, 데스크톱 1440×900",
+    "goal": "정산 담당자가 특정 기간의 정산 상태와 금액을 확인하고 다운로드",
+    "method": "제공된 가상 화면 명세와 관찰 기록 대조"
+  },
+  "requirements": [
+    {
+      "id": "R1", "requirement": "정산 상태를 색과 텍스트로 표시", "location": "SETTLEMENT-01 상태 열",
+      "evidence": "초록색 원만 표시되고 텍스트가 없다", "status": "FAIL",
+      "issue": {"id": "UX-01", "severity": "P1", "impact": "색을 구분하기 어려우면 정산 상태를 확인하기 어렵다", "fix": "상태 원 옆에 해당 상태명을 표시", "retest": "상태별 행에서 텍스트가 실제 상태와 일치하는지 확인"}
+    },
+    {
+      "id": "R2", "requirement": "조회 결과 0건일 때 안내 표시", "location": "SETTLEMENT-01 빈 결과",
+      "evidence": "헤더와 빈 테이블만 보인다", "status": "FAIL",
+      "issue": {"id": "UX-02", "severity": "P2", "impact": "결과 없음과 조회 실패를 구분하기 어렵다", "fix": "조회 결과가 없습니다 문구를 추가", "retest": "결과가 없는 기간을 조회하면 빈 테이블과 안내가 표시되는지 확인"}
+    },
+    {
+      "id": "R3", "requirement": "정산 금액의 KRW 단위 표시", "location": "SETTLEMENT-01 정산금액 열",
+      "evidence": "정산금액 헤더와 120,000 값이 표시되며 다른 위치에도 통화 표시가 없다", "status": "FAIL",
+      "issue": {"id": "UX-03", "severity": "P1", "impact": "사용자가 표시 금액의 통화를 확정할 수 없다", "fix": "열 제목을 정산금액(KRW)으로 표시", "retest": "표 머리 또는 각 값에서 KRW 단위가 확인되는지 검수"}
+    },
+    {
+      "id": "R4", "requirement": "일반 안내 텍스트 대비 4.5:1 이상", "location": "SETTLEMENT-01 14px 도움말",
+      "evidence": "일반 텍스트에 사용된 전경·배경 색상값 대조",
+      "contrast": {"foreground": "#AAAAAA", "background": "#FFFFFF", "minimum": 4.5},
+      "issue": {"id": "UX-04", "severity": "P1", "impact": "저시력 사용자가 안내를 읽기 어렵다", "fix": "일반 텍스트의 최소 대비를 충족하는 색 적용", "retest": "렌더링한 전경과 배경 색을 측정해 4.5:1 이상인지 확인"}
+    },
+    {
+      "id": "R5", "requirement": "다운로드 버튼 키보드 접근", "location": "SETTLEMENT-01 다운로드 버튼",
+      "evidence": "버튼은 표시된다. 키보드 동작 증거가 없다", "status": "UNVERIFIED",
+      "followup": "실제 화면에서 Tab으로 버튼에 도달하고 Enter로 동작하는지 확인"
+    },
+    {
+      "id": "R6", "requirement": "제목은 정산 내역", "location": "SETTLEMENT-01 페이지 제목",
+      "evidence": "제목은 정산 내역", "status": "PASS"
+    }
+  ]
+}

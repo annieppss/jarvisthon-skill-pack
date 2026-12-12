@@ -1,0 +1,4 @@
+﻿source_id,task_title,owner,due_date,priority,status,idempotency_key
+M01,결제 오류 화면 검수,디자인팀,2026-12-09,HIGH,READY,M01:task
+M02,11월 정산 합계 대사,운영팀,2026-12-11,NORMAL,READY,M02:task
+M05,정산 차액 검토,운영팀,2026-12-08,HIGH,READY,M05:task

@@ -1,0 +1,4 @@
+interface:
+  display_name: "웹 조회·수집"
+  short_description: "출처와 기준 시각이 붙은 시세·표·법령 조회 결과를 만듭니다"
+  default_prompt: "$web-data-lookup으로 요청한 값을 1차 출처에서 확인하고 출처와 기준 시각을 붙여 답해 줘."
