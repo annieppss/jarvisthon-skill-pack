@@ -6,8 +6,10 @@
 읽기: read_xlsx(path) -> {"시트": [[값...], ...]}
 """
 
+import math
 import re
 import zipfile
+from datetime import datetime, timedelta
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
@@ -59,6 +61,7 @@ STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
 <xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>"""
 
 
@@ -123,7 +126,69 @@ def _col_index(ref):
     return n - 1
 
 
-def read_xlsx(path):
+def _formats(archive):
+    if "xl/styles.xml" not in archive.namelist():
+        return []
+    styles = ET.fromstring(archive.read("xl/styles.xml"))
+    custom = {int(node.get("numFmtId")): node.get("formatCode", "")
+              for node in styles.findall("m:numFmts/m:numFmt", NS)}
+    formats = []
+    for xf in styles.findall("m:cellXfs/m:xf", NS):
+        num = int(xf.get("numFmtId", "0"))
+        code = custom.get(num, "").split(";")[0]
+        currency = "KRW" if re.search(r"₩|원|KRW", code, re.I) else None
+        if not currency and ("$" in re.sub(r"\[\$-[^]]*\]", "", code) or "USD" in code.upper()):
+            currency = "USD"
+        tokens = re.sub(r'"[^"]*"|\\.|\[[^]]*\]|_.|\*.', '', code.lower())
+        has_date = num in {14, 15, 16, 17, 22, *range(27, 37), *range(50, 59)} or bool(re.search("[yd]", tokens))
+        has_time = num in {18, 19, 20, 21, 22, 45, 46, 47} or bool(re.search("[hs]", tokens))
+        formats.append((has_date, has_time, currency))
+    return formats
+
+
+def _excel_date(value, date1904, has_date, has_time):
+    if not has_date and not 0 <= value < 1:
+        raise ValueError("시간 또는 기간 서식 확인 필요")
+    if has_date and not date1904 and 60 <= value < 61:
+        raise ValueError("유효하지 않은 Excel 날짜(1900-02-29)")
+    epoch = datetime(1904, 1, 1) if date1904 else datetime(1899, 12, 30)
+    if not date1904 and 0 < value < 60:
+        value += 1
+    result = epoch + timedelta(milliseconds=round(value * 86400000))
+    if has_date and has_time:
+        return result.isoformat(sep=" ")
+    return result.date().isoformat() if has_date else result.time().isoformat()
+
+
+def _value(cell, shared, style, date1904):
+    kind = cell.get("t")
+    if kind == "inlineStr":
+        return "".join(x.text or "" for x in cell.iter(f"{{{NS['m']}}}t"))
+    raw = cell.findtext("m:v", namespaces=NS)
+    if kind == "e":
+        raise ValueError(f"Excel 오류 {raw or '미상'}")
+    if raw is None or raw == "":
+        if cell.find("m:f", NS) is not None:
+            raise ValueError("수식 계산값 없음")
+        return None
+    if kind == "s":
+        return shared[int(raw)]
+    if kind == "b":
+        return raw == "1"
+    if kind in ("str", "d"):
+        return raw
+    if style[0] or style[1]:
+        return _excel_date(float(raw), date1904, *style[:2])
+    if re.fullmatch(r"-?\d+", raw):
+        return int(raw)
+    number = float(raw)
+    if not math.isfinite(number):
+        raise ValueError("유한한 숫자 필요")
+    return number
+
+
+def read_xlsx(path, *, sheet=None, row_numbers=None, issues=None, currencies=None):
+    """Pass issues to retain problematic cells as text and record their physical coordinates."""
     out = {}
     with zipfile.ZipFile(path) as z:
         shared = []
@@ -132,46 +197,56 @@ def read_xlsx(path):
             for si in root.findall("m:si", NS):
                 shared.append("".join(t.text or "" for t in si.iter(f"{{{NS['m']}}}t")))
         wb = ET.fromstring(z.read("xl/workbook.xml"))
+        properties = wb.find("m:workbookPr", NS)
+        epoch1904 = properties is not None and properties.get("date1904") in ("1", "true")
+        styles = _formats(z)
         rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
         targets = {r.get("Id"): r.get("Target") for r in rels}
         rid = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
-        for sheet in wb.find("m:sheets", NS):
-            target = targets[sheet.get(rid)].lstrip("/")
+        for item in wb.find("m:sheets", NS):
+            name = item.get("name")
+            if sheet is not None and sheet != name:
+                continue
+            target = targets[item.get(rid)].lstrip("/")
             part = target if target.startswith("xl/") else "xl/" + target
             root = ET.fromstring(z.read(part))
             rows = []
             for row in root.iter(f"{{{NS['m']}}}row"):
+                n = int(row.get("r", len(rows) + 1))
+                if row_numbers is not None:
+                    row_numbers.setdefault(name, []).append(n)
                 values = []
                 for c in row.findall("m:c", NS):
-                    idx = _col_index(c.get("r"))
-                    while len(values) < idx:
-                        values.append(None)
-                    t = c.get("t")
-                    if t == "inlineStr":
-                        value = "".join(x.text or "" for x in c.iter(f"{{{NS['m']}}}t"))
-                    else:
-                        v = c.find("m:v", NS)
-                        if v is None:
-                            value = None
-                        elif t == "s":
-                            value = shared[int(v.text)]
-                        elif t == "b":
-                            value = v.text == "1"
-                        elif t == "str":
-                            value = v.text
-                        else:
-                            f = float(v.text)
-                            value = int(f) if f.is_integer() and "." not in v.text and "E" not in v.text.upper() else f
-                    values.append(value)
+                    ref = c.get("r") or f"{col_letter(len(values))}{n}"
+                    idx = _col_index(ref)
+                    style_id = int(c.get("s", "0"))
+                    style = styles[style_id] if style_id < len(styles) else (False, False, None)
+                    if currencies is not None and style[2]:
+                        currencies[(name, n, idx)] = style[2]
+                    try:
+                        value = _value(c, shared, style, epoch1904)
+                    except (ValueError, OverflowError, IndexError) as exc:
+                        if issues is None:
+                            raise ValueError(f"{name}!{ref}: {exc}") from exc
+                        issues.setdefault((name, n), []).append((idx, f"{name}!{ref}", str(exc)))
+                        formula = c.findtext("m:f", namespaces=NS)
+                        value = "=" + formula if formula else c.findtext("m:v", namespaces=NS) or "#오류"
+                    values.extend([None] * (idx + 1 - len(values)))
+                    values[idx] = value
                 rows.append(values)
-            out[sheet.get("name")] = rows
+            out[name] = rows
     return out
 
 
 def verify_roundtrip(path, sheets):
     """저장한 파일을 다시 열어 모든 셀을 대조한다. 실패하면 ValueError."""
     back = read_xlsx(path)
+    used = set()
+    if list(back) != [_safe_sheet_name(n, used) for n in sheets]:
+        raise ValueError("시트 이름 또는 개수가 다릅니다.")
     for (name, rows), (back_name, back_rows) in zip(sheets.items(), back.items()):
+        if len(rows) != len(back_rows):
+            raise ValueError(f"{name} 행 수 불일치")
         for r, row in enumerate(rows):
             got = back_rows[r] if r < len(back_rows) else []
             for c, value in enumerate(row):
