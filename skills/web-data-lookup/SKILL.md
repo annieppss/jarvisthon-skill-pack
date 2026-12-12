@@ -27,10 +27,14 @@ description: 주가·환율·날씨 같은 최신 수치 조회, 웹사이트 �
 ## 표 저장 도구
 
 ```sh
-python3 <이 스킬 폴더>/scripts/table-out.py <입력.json|입력.csv> <결과 폴더> [--name result]
+python3 <이 스킬 폴더>/scripts/table-out.py <입력.json|입력.csv> <결과 폴더> [--name result] [--keep-columns]
 ```
 
 입력은 `{"columns": [...], "rows": [[...], ...], "sources": ["URL", ...], "as_of": "..."}` 형태의 JSON 또는 CSV다. `result.csv`, `result.xlsx`, `result.md`를 만들고 행 수를 대조한다. 표준 라이브러리만 사용한다(엑셀 스킬의 `xlsx_lite.py`를 쓰므로 `excel-analysis` 폴더가 형제 위치에 있어야 한다. 없으면 CSV·MD만 생성한다).
+
+기본 CSV는 원본 열 다음에 출처와 기준 시각을 추가하고 XLSX에는 `Sources` 시트를 둔다. CSV 열이 지정되었으면 `--keep-columns`로 원래 열을 유지하고 `result.sources.csv`를 동봉한다. 원본에 이미 출처나 기준 시각 열이 있으면 별도 출처 파일을 자동 생성한다. 데이터 순번은 헤더 다음 첫 행이 1이다.
+
+입력 CSV는 `--source URL`과 `--as-of "YYYY-MM-DD HH:MM KST"`로 확인한 공통 근거를 전달한다. 출처가 행마다 다르면 원본 열에 각 행의 근거를 담거나 출처별 파일을 분리한다. 미제공 경고가 나오면 제출 전에 근거를 확인한다. `--name`에는 확장자 없이 기본 이름을 넣는다. 예를 들어 `sales.v2`는 `sales.v2.xlsx`로 저장한다.
 
 ## 결과물과 검증
 
