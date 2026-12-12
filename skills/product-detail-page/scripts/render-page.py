@@ -5,6 +5,8 @@ import argparse
 import base64
 import html
 import json
+import re
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 from string import Template
@@ -23,6 +25,36 @@ def cell(value):
     return escape(value).replace("|", r"\|").replace("\n", "<br>")
 
 
+def compact(value):
+    return re.sub(r"[\s,]", "", unicodedata.normalize("NFKC", value)).lower()
+
+
+def check_claims(section, facts):
+    """Check common explicit claims. Editorial review is still required."""
+    support = [facts[key] for key in section["fact_ids"]]
+    cited = [compact(f["label"] + " " + f["value"]) for f in support]
+    shipping = [f for f in facts.values() if re.fullmatch(
+        r"(?:기본|일반|국내|단품)?(?:배송비|배송료|배송|배송조건|배송정책)", compact(f["label"])
+    )]
+    free = {"무료", "무료배송", "배송비무료", "0", "0원", "배송비0원", "없음"}
+    free_pattern = r"무료배송|배송(?:비|료)?(?:는|가|이)?(?:무료|0원|없음)"
+    for field in ("title", "copy", "visual"):
+        text = compact(section.get(field, ""))
+        if re.search(free_pattern, text):
+            verified = any(f in support and compact(f["value"]) in free for f in shipping)
+            conflict = any(compact(f["value"]) not in free for f in shipping)
+            if conflict or not verified:
+                raise ValueError("무료배송 근거가 없거나 배송 조건과 충돌합니다. 조건부 배송은 별도로 검토하세요.")
+        for match in re.finditer(r"(?:기본)?배송(?:비|료)(?:는|가|이)?(?:별도)?[:：]?(\d+)원", text):
+            amount = int(match[1])
+            if amount and not any(f in support and re.search(
+                    rf"(?<!\d){amount}원", compact(f["value"])) for f in shipping):
+                raise ValueError("카피의 배송비와 인용한 배송 조건을 확인하세요.")
+        for claim in re.findall(r"\d+(?:\.\d+)?%(?:항균|할인)|(?:판매|매출)\d+위|항균\d+(?:\.\d+)?%", text):
+            if not any(re.search(r"(?<!\d)" + re.escape(claim), item) for item in cited):
+                raise ValueError(f"인용한 근거에서 확인되지 않는 주장: {claim}")
+
+
 def validate(data):
     for name in ("product_name", "category", "audience"):
         if not data[name].strip():
@@ -37,12 +69,14 @@ def validate(data):
         if fact["id"] in known_ids or fact.get("group", "spec") not in GROUPS:
             raise ValueError(f"중복 ID 또는 잘못된 그룹: {fact['id']}")
         known_ids.add(fact["id"])
+    by_id = {f["id"]: f for f in facts}
     for section in data.get("sections", []):
         ids = section["fact_ids"]
         if not section["title"].strip() or not section["copy"].strip():
             raise ValueError("섹션에는 제목과 카피가 필요합니다.")
         if not isinstance(ids, list) or not ids or set(ids) - known_ids:
             raise ValueError(f"섹션의 근거 ID를 확인하세요: {section['title']}")
+        check_claims(section, by_id)
     unknown = data.get("unknown", [])
     if not isinstance(unknown, list) or any(not item.strip() for item in unknown):
         raise ValueError("unknown에 확인할 항목의 목록을 제공하세요.")
